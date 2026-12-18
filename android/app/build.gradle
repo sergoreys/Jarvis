@@ -1,4 +1,33 @@
-plugins { id 'com.android.application' }
-android { namespace 'ru.nexus.studio'; compileSdk 35
- defaultConfig { applicationId 'ru.nexus.studio'; minSdk 26; targetSdk 35; versionCode 10000; versionName '1.0.0-preview' }
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'ru.nexus.studio'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'ru.nexus.studio'
+        minSdk 26
+        targetSdk 35
+        versionCode 10001
+        versionName '1.0.1-huawei'
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
 }
