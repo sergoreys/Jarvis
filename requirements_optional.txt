@@ -1,0 +1,8 @@
+vosk
+sounddevice
+pytesseract
+Pillow
+
+nvidia-ml-py
+
+faiss-cpu

@@ -1,0 +1,3 @@
+faster-whisper>=1.1,<2
+
+silero-vad>=5.1,<7

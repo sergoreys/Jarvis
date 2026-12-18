@@ -1,0 +1,77 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.13.5",
+  "checks": [
+    {
+      "name": "import torch",
+      "status": "pass",
+      "detail": "2.10.0+cpu"
+    },
+    {
+      "name": "import PySide6",
+      "status": "fail",
+      "detail": "ModuleNotFoundError: No module named 'PySide6'"
+    },
+    {
+      "name": "import psutil",
+      "status": "pass",
+      "detail": "7.2.2"
+    },
+    {
+      "name": "import sounddevice",
+      "status": "fail",
+      "detail": "ModuleNotFoundError: No module named 'sounddevice'"
+    },
+    {
+      "name": "import vosk",
+      "status": "fail",
+      "detail": "ModuleNotFoundError: No module named 'vosk'"
+    },
+    {
+      "name": "native synthetic generation",
+      "status": "pass",
+      "detail": {
+        "synthetic_model": true,
+        "tokens_per_second": 279.0138478769778,
+        "rss_mb": 256.19921875,
+        "available_ram_mb": 4591.18359375
+      }
+    },
+    {
+      "name": "Ollama installed models",
+      "status": "fail",
+      "detail": "URLError: <urlopen error [Errno 111] Connection refused>"
+    },
+    {
+      "name": "microphone capture",
+      "status": "skipped",
+      "detail": "Use --audio to test capture; no audio is saved"
+    },
+    {
+      "name": "Windows GUI interaction",
+      "status": "manual",
+      "detail": "Not verified by this diagnostic"
+    },
+    {
+      "name": "Windows installer execution",
+      "status": "manual",
+      "detail": "Not verified by this diagnostic"
+    },
+    {
+      "name": "real checkpoint generation",
+      "status": "manual",
+      "detail": "Not verified by this diagnostic"
+    },
+    {
+      "name": "long-running teacher training",
+      "status": "manual",
+      "detail": "Not verified by this diagnostic"
+    },
+    {
+      "name": "voice conversation",
+      "status": "manual",
+      "detail": "Not verified by this diagnostic"
+    }
+  ],
+  "stable": false
+}
