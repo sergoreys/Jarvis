@@ -12,8 +12,8 @@
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export ANDROID_HOME=/путь/к/Android/Sdk
 cd android
-./gradlew assembleDebug
-./gradlew assembleRelease
+gradle -p . :app:assembleDebug
+gradle -p . :app:assembleRelease
 ```
 
 Готовые APK находятся в `app/build/outputs/apk/debug/` и `app/build/outputs/apk/release/`.
