@@ -1,17 +1,22 @@
 package ru.nexus.studio;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.AtomicFile;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -27,10 +32,13 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends Activity {
     private static final int IMPORT_REQUEST = 42;
     private static final int MAX_IMPORT_BYTES = 800000;
+    private static final String ACTIVE_CONVERSATION = "active_conversation";
 
     private final NativeModel model = new NativeModel();
     private EditText input;
@@ -41,7 +49,10 @@ public class MainActivity extends Activity {
     private Button importFile;
     private Button clear;
     private AtomicFile weights;
+    private ConversationStore conversations;
+    private long conversationId;
     private boolean busy;
+    private String startupMessage;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -89,13 +100,22 @@ public class MainActivity extends Activity {
         input.setPadding(dp(12), dp(10), dp(12), dp(10));
         root.addView(input);
 
+        LinearLayout conversationActions = new LinearLayout(this);
+        conversationActions.setOrientation(LinearLayout.HORIZONTAL);
+        conversationActions.setPadding(0, dp(10), 0, 0);
+        Button newConversation = outlinedButton("Новый диалог", 0xff2878ff);
+        Button history = outlinedButton("История и поиск", 0xff475b73);
+        conversationActions.addView(newConversation);
+        conversationActions.addView(history);
+        root.addView(conversationActions);
+
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setPadding(0, dp(10), 0, dp(10));
         ask = outlinedButton("Ответ", 0xff2878ff);
         train = outlinedButton("Обучить", 0xff2aa876);
         importFile = outlinedButton("Импорт", 0xffd09a46);
-        clear = outlinedButton("Очистить", 0xff8796a6);
+        clear = outlinedButton("Очистить ввод", 0xff8796a6);
         actions.addView(ask);
         actions.addView(train);
         actions.addView(importFile);
@@ -115,6 +135,7 @@ public class MainActivity extends Activity {
         output.setTextSize(16);
         output.setPadding(dp(12), dp(12), dp(12), dp(12));
         output.setBackgroundColor(0xff1b2636);
+        if (startupMessage != null) output.setText(startupMessage);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -125,7 +146,16 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         setContentView(root);
+        conversations = new ConversationStore(this);
+        long savedConversation = getPreferences(MODE_PRIVATE).getLong(ACTIVE_CONVERSATION, -1);
+        conversationId = conversations.containsConversation(savedConversation)
+                ? savedConversation : conversations.createConversation();
+        getPreferences(MODE_PRIVATE).edit().putLong(ACTIVE_CONVERSATION, conversationId).apply();
         refresh();
+        renderConversation();
+
+        newConversation.setOnClickListener(view -> startConversation());
+        history.setOnClickListener(view -> showHistory());
 
         ask.setOnClickListener(view -> {
             String prompt = input.getText().toString();
@@ -133,9 +163,19 @@ public class MainActivity extends Activity {
                 output.setText("Введите запрос.");
                 return;
             }
-            output.setText(model.steps == 0
+            if (prompt.length() > 10000) {
+                output.setText("Лимит сообщения — 10 000 символов.");
+                return;
+            }
+            String reply = model.steps == 0
                     ? "Сначала импортируйте или введите учебный текст."
-                    : "Экспериментальный ответ:\n" + model.generate(prompt, 180));
+                    : "Экспериментальный ответ:\n" + model.generate(prompt, 180);
+            try {
+                conversations.addExchange(conversationId, prompt, reply);
+                renderConversation();
+            } catch (RuntimeException exception) {
+                output.setText("Не удалось сохранить диалог: " + exception.getMessage());
+            }
         });
         train.setOnClickListener(view -> learn(input.getText().toString()));
         importFile.setOnClickListener(view -> {
@@ -146,7 +186,7 @@ public class MainActivity extends Activity {
         });
         clear.setOnClickListener(view -> {
             input.setText("");
-            output.setText("Готово.");
+            renderConversation();
         });
     }
 
@@ -167,7 +207,130 @@ public class MainActivity extends Activity {
     }
 
     private void statusText(String text) {
-        runOnUiThread(() -> output.setText(text));
+        runOnUiThread(() -> {
+            if (output == null) startupMessage = text;
+            else output.setText(text);
+        });
+    }
+
+    private void startConversation() {
+        conversationId = conversations.createConversation();
+        getPreferences(MODE_PRIVATE).edit().putLong(ACTIVE_CONVERSATION, conversationId).apply();
+        renderConversation();
+    }
+
+    private void renderConversation() {
+        if (output == null || conversations == null) return;
+        List<ConversationStore.Message> messages = conversations.messages(conversationId);
+        if (messages.isEmpty()) {
+            output.setText(startupMessage != null
+                    ? startupMessage : "Новый диалог. Экспериментальная локальная модель готова.");
+            return;
+        }
+        StringBuilder text = new StringBuilder();
+        int first = Math.max(0, messages.size() - 40);
+        if (first > 0) text.append("Показаны последние сообщения.\n\n");
+        for (int i = first; i < messages.size(); i++) {
+            ConversationStore.Message message = messages.get(i);
+            text.append("assistant".equals(message.role) ? "JARVIS" : "Вы").append(":\n")
+                    .append(message.content).append("\n\n");
+        }
+        output.setText(text.toString().trim());
+    }
+
+    private void showHistory() {
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setHint("Поиск по названию и сообщениям");
+        content.addView(search);
+        ListView list = new ListView(this);
+        content.addView(list, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(320)));
+
+        List<ConversationStore.Conversation> entries = new ArrayList<>();
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_list_item_1, new ArrayList<>());
+        list.setAdapter(adapter);
+        Runnable refreshList = () -> {
+            entries.clear();
+            entries.addAll(conversations.searchConversations(search.getText().toString()));
+            adapter.clear();
+            for (ConversationStore.Conversation entry : entries) adapter.add(entry.title);
+            adapter.notifyDataSetChanged();
+        };
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Диалоги")
+                .setView(content)
+                .setNegativeButton("Закрыть", null)
+                .create();
+        search.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+            @Override
+            public void onTextChanged(CharSequence value, int start, int before, int count) {
+                refreshList.run();
+            }
+            @Override
+            public void afterTextChanged(Editable value) {}
+        });
+        list.setOnItemClickListener((parent, view, position, id) -> {
+            conversationId = entries.get(position).id;
+            getPreferences(MODE_PRIVATE).edit().putLong(ACTIVE_CONVERSATION, conversationId).apply();
+            renderConversation();
+            dialog.dismiss();
+        });
+        list.setOnItemLongClickListener((parent, view, position, id) -> {
+            ConversationStore.Conversation selected = entries.get(position);
+            new AlertDialog.Builder(this)
+                    .setTitle(selected.title)
+                    .setItems(new String[]{"Переименовать", "Удалить"}, (menu, action) -> {
+                        if (action == 0) renameConversation(selected, refreshList);
+                        else confirmDeleteConversation(selected, refreshList);
+                    })
+                    .show();
+            return true;
+        });
+        refreshList.run();
+        dialog.show();
+    }
+
+    private void renameConversation(ConversationStore.Conversation selected, Runnable refreshList) {
+        EditText title = new EditText(this);
+        title.setSingleLine(true);
+        title.setText(selected.title);
+        new AlertDialog.Builder(this)
+                .setTitle("Переименовать диалог")
+                .setView(title)
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Сохранить", (dialog, which) -> {
+                    try {
+                        conversations.renameConversation(selected.id, title.getText().toString());
+                    } catch (RuntimeException exception) {
+                        output.setText("Не удалось переименовать диалог: " + exception.getMessage());
+                    }
+                    refreshList.run();
+                })
+                .show();
+    }
+
+    private void confirmDeleteConversation(ConversationStore.Conversation selected, Runnable refreshList) {
+        new AlertDialog.Builder(this)
+                .setTitle("Удалить диалог?")
+                .setMessage("История этого диалога будет удалена с устройства.")
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Удалить", (dialog, which) -> {
+                    try {
+                        conversations.deleteConversation(selected.id);
+                        if (conversationId == selected.id) startConversation();
+                        else renderConversation();
+                    } catch (RuntimeException exception) {
+                        output.setText("Не удалось удалить диалог: " + exception.getMessage());
+                    }
+                    refreshList.run();
+                })
+                .show();
     }
 
     private void refresh() {
@@ -260,5 +423,11 @@ public class MainActivity extends Activity {
         } catch (Exception exception) {
             output.setText("Ошибка импорта: " + exception.getMessage());
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (conversations != null) conversations.close();
+        super.onDestroy();
     }
 }
