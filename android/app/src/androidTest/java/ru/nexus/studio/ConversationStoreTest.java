@@ -26,7 +26,6 @@ public final class ConversationStoreTest {
         context.deleteDatabase("jarvis_conversations.db");
         store = new ConversationStore(context);
     }
-
     @After
     public void tearDown() {
         if (store != null) store.close();
@@ -64,4 +63,5 @@ public final class ConversationStoreTest {
             assertTrue(store.messages(id).isEmpty());
         }
     }
+
 }
