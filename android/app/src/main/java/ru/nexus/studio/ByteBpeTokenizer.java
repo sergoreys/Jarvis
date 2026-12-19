@@ -7,6 +7,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 /** Byte-level BPE compatible with nexus.tokenizer.ByteBPE. */
 public final class ByteBpeTokenizer {
     private static final int BASE_VOCAB_SIZE = 256;
@@ -41,6 +45,38 @@ public final class ByteBpeTokenizer {
         List<int[]> result = new ArrayList<>(merges.length);
         for (int[] pair : merges) result.add(pair.clone());
         return result;
+    }
+
+    public JSONObject toJson() throws JSONException {
+        JSONObject result = new JSONObject();
+        JSONArray serializedMerges = new JSONArray();
+        for (int[] pair : merges) {
+            JSONArray serializedPair = new JSONArray();
+            serializedPair.put(pair[0]);
+            serializedPair.put(pair[1]);
+            serializedMerges.put(serializedPair);
+        }
+        result.put("type", "byte_bpe");
+        result.put("merges", serializedMerges);
+        return result;
+    }
+
+    public static ByteBpeTokenizer fromJson(JSONObject value) throws JSONException {
+        if (!"byte_bpe".equals(value.optString("type"))) {
+            throw new JSONException("Unsupported tokenizer type");
+        }
+        JSONArray serializedMerges = value.getJSONArray("merges");
+        List<int[]> merges = new ArrayList<>(serializedMerges.length());
+        for (int i = 0; i < serializedMerges.length(); i++) {
+            JSONArray pair = serializedMerges.getJSONArray(i);
+            if (pair.length() != 2) throw new JSONException("Invalid BPE merge at index " + i);
+            merges.add(new int[]{pair.getInt(0), pair.getInt(1)});
+        }
+        try {
+            return new ByteBpeTokenizer(merges);
+        } catch (IllegalArgumentException exception) {
+            throw new JSONException("Invalid BPE merge table", exception);
+        }
     }
 
     public static ByteBpeTokenizer fromText(String text, int targetVocabulary) {
