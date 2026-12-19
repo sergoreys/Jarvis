@@ -10,8 +10,9 @@ android {
         applicationId 'ru.nexus.studio'
         minSdk 26
         targetSdk 35
-        versionCode 10001
-        versionName '1.0.1-huawei'
+        versionCode 10002
+        versionName '1.0.2-huawei'
+        testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
 
     buildTypes {
