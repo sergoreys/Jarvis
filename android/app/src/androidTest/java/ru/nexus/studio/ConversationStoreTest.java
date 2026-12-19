@@ -1,33 +1,45 @@
 package ru.nexus.studio;
 
 import android.content.Context;
-import android.test.InstrumentationTestCase;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import java.util.List;
 
-public final class ConversationStoreTest extends InstrumentationTestCase {
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+@RunWith(AndroidJUnit4.class)
+public final class ConversationStoreTest {
     private ConversationStore store;
 
-    @Override
-    protected void setUp() throws Exception {
-        super.setUp();
-        Context context = getInstrumentation().getTargetContext();
+    @Before
+    public void setUp() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         context.deleteDatabase("jarvis_conversations.db");
         store = new ConversationStore(context);
     }
 
-    @Override
-    protected void tearDown() throws Exception {
+    @After
+    public void tearDown() {
         if (store != null) store.close();
-        getInstrumentation().getTargetContext().deleteDatabase("jarvis_conversations.db");
-        super.tearDown();
+        InstrumentationRegistry.getInstrumentation().getTargetContext()
+                .deleteDatabase("jarvis_conversations.db");
     }
 
+    @Test
     public void testExchangeSearchRenameAndDelete() {
         long id = store.createConversation();
         store.addExchange(id, "Погода в Москве", "Локальный ответ");
         store.close();
-        store = new ConversationStore(getInstrumentation().getTargetContext());
+        store = new ConversationStore(InstrumentationRegistry.getInstrumentation().getTargetContext());
 
         List<ConversationStore.Message> messages = store.messages(id);
         assertEquals(2, messages.size());
@@ -42,6 +54,7 @@ public final class ConversationStoreTest extends InstrumentationTestCase {
         assertTrue(store.messages(id).isEmpty());
     }
 
+    @Test
     public void testExchangeRejectsInvalidInputAtomically() {
         long id = store.createConversation();
         try {
